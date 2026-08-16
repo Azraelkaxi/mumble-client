@@ -1041,6 +1041,7 @@ void MainWindow::msgTextMessage(const MumbleProto::TextMessage &msg) {
 	Global::get().l->log(privateMessage ? Log::PrivateTextMessage : Log::TextMessage,
 						 tr("%1: %2").arg(prefixMessage).arg(u8(msg.message())), tr("Message from %1").arg(plainName),
 						 false, overrideTTS, pSrc ? pSrc->bLocalIgnoreTTS : false);
+	appendChatMessage(plainName, u8(msg.message()), false, privateMessage, pSrc ? pSrc->uiSession : 0, pSrc);
 }
 
 /// This message is being received when the server informs the client about the access control list (ACL) for

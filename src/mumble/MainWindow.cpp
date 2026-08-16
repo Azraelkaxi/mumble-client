@@ -14,6 +14,9 @@
 #include "BanEditor.h"
 #include "Cert.h"
 #include "Channel.h"
+#include "ChatModel.h"
+#include "ChatView.h"
+#include "ClientUser.h"
 #include "ConnectDialog.h"
 #include "Connection.h"
 #include "Database.h"
@@ -33,6 +36,7 @@
 #include "ListenerVolumeSlider.h"
 #include "Markdown.h"
 #include "MenuLabel.h"
+#include "MusicPanel.h"
 #include "PTTButtonWidget.h"
 #include "PluginManager.h"
 #include "PositionalAudioViewer.h"
@@ -71,11 +75,13 @@
 #include <QAccessible>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QUrlQuery>
+#include <QtCore/QUrl>
 #include <QtGui/QClipboard>
 #include <QtGui/QDesktopServices>
 #include <QtGui/QImageReader>
 #include <QtGui/QScreen>
 #include <QtGui/QWindow>
+#include <QtWidgets/QDockWidget>
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QInputDialog>
 #include <QtWidgets/QMessageBox>
@@ -93,6 +99,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 
 #include "widgets/EventFilters.h"
 
@@ -468,7 +475,6 @@ void MainWindow::createActions() {
 
 void MainWindow::setupGui() {
 	updateWindowTitle();
-	setCentralWidget(qtvUsers);
 	setAcceptDrops(true);
 
 #ifdef Q_OS_MAC
@@ -550,6 +556,31 @@ void MainWindow::setupGui() {
 	qdwChat->installEventFilter(dtbChatDockTitle);
 	qteChat->setDefaultText(tr("<center>Not connected</center>"), true);
 	qteChat->setEnabled(false);
+
+	m_chatView = new ChatView(qteChat, this);
+
+	qdwUsers = new QDockWidget(tr("Contacts"), this);
+	qdwUsers->setObjectName(QLatin1String("qdwUsers"));
+	qdwUsers->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable);
+	qdwUsers->setWidget(qtvUsers);
+	qtvUsers->setMinimumWidth(180);
+	dtbUsersDockTitle = new DockTitleBar();
+	qdwUsers->setTitleBarWidget(dtbUsersDockTitle);
+	qdwUsers->installEventFilter(dtbUsersDockTitle);
+	qdwUsers->toggleViewAction()->setText(tr("Contacts"));
+	addDockWidget(Qt::LeftDockWidgetArea, qdwUsers);
+
+	m_musicPanel = new MusicPanel(this);
+	dtbMusicDockTitle = new DockTitleBar();
+	m_musicPanel->setTitleBarWidget(dtbMusicDockTitle);
+	m_musicPanel->installEventFilter(dtbMusicDockTitle);
+	m_musicPanel->toggleViewAction()->setText(tr("Music"));
+	addDockWidget(Qt::RightDockWidgetArea, m_musicPanel);
+	applyMusicPanelSettings();
+
+	setCentralWidget(m_chatView);
+	qdwChat->hide();
+	qdwLog->hide();
 
 	QWidget *dummyTitlebar = new QWidget(qdwMinimalViewNote);
 	qdwMinimalViewNote->setTitleBarWidget(dummyTitlebar);
@@ -643,6 +674,12 @@ void MainWindow::updateFavoriteButton() {
 void MainWindow::setShowDockTitleBars(bool doShow) {
 	dtbLogDockTitle->setEnabled(doShow);
 	dtbChatDockTitle->setEnabled(doShow);
+	if (dtbUsersDockTitle) {
+		dtbUsersDockTitle->setEnabled(doShow);
+	}
+	if (dtbMusicDockTitle) {
+		dtbMusicDockTitle->setEnabled(doShow);
+	}
 }
 
 MainWindow::~MainWindow() {
@@ -815,6 +852,7 @@ void MainWindow::focusNextMainWidget() {
 		qteLog,
 		qteChat,
 		qtvUsers,
+		m_chatView,
 	};
 	const int numMainFocusWidgets = sizeof(mainFocusWidgets) / sizeof(mainFocusWidgets[0]);
 
@@ -873,8 +911,9 @@ QMenu *MainWindow::createPopupMenu() {
 		// don't want a toggle for showing/hiding the minimal view note (which is also present as a QDockWidget). Thus,
 		// we have to explicitly add only those widgets that we really want to be toggleable.
 		QMenu *menu = new QMenu(this);
-		menu->addAction(qdwChat->toggleViewAction());
+		menu->addAction(qdwUsers->toggleViewAction());
 		menu->addAction(qdwLog->toggleViewAction());
+		menu->addAction(m_musicPanel->toggleViewAction());
 		menu->addAction(qtIconToolbar->toggleViewAction());
 
 		return menu;
@@ -1500,28 +1539,32 @@ void MainWindow::setupView(bool toggle_minimize) {
 
 	switch (Global::get().s.wlWindowLayout) {
 		case Settings::LayoutClassic:
-			removeDockWidget(qdwLog);
-			addDockWidget(Qt::LeftDockWidgetArea, qdwLog);
-			qdwLog->show();
-			splitDockWidget(qdwLog, qdwChat, Qt::Vertical);
-			qdwChat->show();
-			break;
 		case Settings::LayoutStacked:
-			removeDockWidget(qdwLog);
-			addDockWidget(Qt::BottomDockWidgetArea, qdwLog);
-			qdwLog->show();
-			splitDockWidget(qdwLog, qdwChat, Qt::Vertical);
-			qdwChat->show();
-			break;
 		case Settings::LayoutHybrid:
 			removeDockWidget(qdwLog);
 			removeDockWidget(qdwChat);
-			addDockWidget(Qt::LeftDockWidgetArea, qdwLog);
-			qdwLog->show();
-			addDockWidget(Qt::BottomDockWidgetArea, qdwChat);
-			qdwChat->show();
+			if (qdwUsers) {
+				removeDockWidget(qdwUsers);
+				addDockWidget(Qt::LeftDockWidgetArea, qdwUsers);
+				qdwUsers->show();
+			}
+			if (m_musicPanel) {
+				removeDockWidget(m_musicPanel);
+				addDockWidget(Qt::RightDockWidgetArea, m_musicPanel);
+				m_musicPanel->setVisible(Global::get().s.bShowMusicPanel);
+			}
+			addDockWidget(Qt::BottomDockWidgetArea, qdwLog);
+			qdwLog->hide();
+			qdwChat->hide();
 			break;
 		default:
+			if (qdwUsers) {
+				qdwUsers->show();
+			}
+			if (m_musicPanel) {
+				m_musicPanel->setVisible(Global::get().s.bShowMusicPanel);
+			}
+			qdwChat->hide();
 			break;
 	}
 
@@ -1601,6 +1644,9 @@ void MainWindow::setupView(bool toggle_minimize) {
 		qdwLog->setVisible(false);
 		qdwChat->setVisible(false);
 		qtIconToolbar->setVisible(false);
+		if (m_musicPanel) {
+			m_musicPanel->setVisible(false);
+		}
 	}
 	menuBar()->setVisible(showit);
 
@@ -2133,6 +2179,7 @@ void MainWindow::openTextMessageDialog(ClientUser *p) {
 			Global::get().l->log(Log::TextMessage,
 								 tr("To %1: %2").arg(Log::formatClientUser(p, Log::Target), texm->message()),
 								 tr("Message to %1").arg(p->qsName), true);
+			appendOwnChatMessage(msg, true);
 		}
 	}
 	delete texm;
@@ -2265,11 +2312,13 @@ void MainWindow::sendChatbarMessage(QString qsMessage) {
 		Global::get().sh->sendChannelTextMessage(c->iId, qsMessage, false);
 		Global::get().l->log(Log::TextMessage, tr("To %1: %2").arg(Log::formatChannel(c), qsMessage),
 							 tr("Message to channel %1").arg(c->qsName), true);
+		appendOwnChatMessage(qsMessage, false);
 	} else {
 		// User message
 		Global::get().sh->sendUserTextMessage(p->uiSession, qsMessage);
 		Global::get().l->log(Log::TextMessage, tr("To %1: %2").arg(Log::formatClientUser(p, Log::Target), qsMessage),
 							 tr("Message to %1").arg(p->qsName), true);
+		appendOwnChatMessage(qsMessage, true);
 	}
 }
 
@@ -2614,6 +2663,7 @@ void MainWindow::on_qaChannelSendMessage_triggered() {
 		else
 			Global::get().l->log(Log::TextMessage, tr("To %1: %2").arg(Log::formatChannel(c), texm->message()),
 								 tr("Message to channel %1").arg(c->qsName), true);
+		appendOwnChatMessage(texm->message(), false);
 	}
 	delete texm;
 }
@@ -3293,6 +3343,7 @@ void MainWindow::on_gsSendTextMessage_triggered(bool down, QVariant scdata) {
 	Global::get().sh->sendChannelTextMessage(c->iId, qsText, false);
 	Global::get().l->log(Log::TextMessage, tr("To %1: %2").arg(Log::formatChannel(c), qsText),
 						 tr("Message to channel %1").arg(c->qsName), true);
+	appendOwnChatMessage(qsText, false);
 }
 
 void MainWindow::on_gsSendClipboardTextMessage_triggered(bool down, QVariant) {
@@ -3585,6 +3636,11 @@ void MainWindow::serverConnected() {
 
 	qtvUsers->setRowHidden(0, QModelIndex(), false);
 
+	if (m_chatView) {
+		m_chatView->model()->clear();
+	}
+	updateChatBar();
+
 	Global::get().bAllowHTML      = true;
 	Global::get().uiMessageLength = 5000;
 	Global::get().uiImageLength   = 131072;
@@ -3628,6 +3684,9 @@ void MainWindow::serverDisconnected(QAbstractSocket::SocketError err, QString re
 	qaServerBanList->setEnabled(false);
 	qtvUsers->setCurrentIndex(QModelIndex());
 	qteChat->setEnabled(false);
+	if (m_chatView) {
+		m_chatView->setHeaderText(tr("Not connected"));
+	}
 
 #ifdef Q_OS_MAC
 	// Remove App Nap suppression now that we're disconnected.
@@ -3883,6 +3942,8 @@ void MainWindow::updateChatBar() {
 	User *p    = pmModel->getUser(qtvUsers->currentIndex());
 	Channel *c = pmModel->getChannel(qtvUsers->currentIndex());
 
+	QString header = tr("Not connected");
+
 	if (Global::get().uiSession == 0) {
 		qteChat->setDefaultText(tr("<center>Not connected</center>"), true);
 	} else if (!Global::get().s.bChatBarUseSelection || !p || p->uiSession == Global::get().uiSession) {
@@ -3892,12 +3953,65 @@ void MainWindow::updateChatBar() {
 
 		qteChat->setDefaultText(
 			tr("<center>Type message to channel '%1' here</center>").arg(c->qsName.toHtmlEscaped()));
+		header = c->qsName;
 	} else {
 		// User target
 		qteChat->setDefaultText(tr("<center>Type message to user '%1' here</center>").arg(p->qsName.toHtmlEscaped()));
+		header = tr("Private chat with %1").arg(p->qsName);
+	}
+
+	if (m_chatView) {
+		m_chatView->setHeaderText(header);
 	}
 
 	updateMenuPermissions();
+}
+
+void MainWindow::appendChatMessage(const QString &senderName, const QString &html, bool ownMessage, bool privateMessage,
+								   unsigned int session, ClientUser *user) {
+	if (!m_chatView) {
+		return;
+	}
+
+	ChatEntry entry;
+	entry.type       = privateMessage ? ChatEntry::Type::Private : ChatEntry::Type::Chat;
+	entry.senderName = senderName;
+	entry.html       = html;
+	entry.ownMessage = ownMessage;
+	entry.session    = session;
+	entry.avatar     = ChatModel::avatarFor(user, senderName);
+	m_chatView->model()->append(std::move(entry));
+}
+
+void MainWindow::appendOwnChatMessage(const QString &html, bool privateMessage) {
+	ClientUser *self = ClientUser::get(Global::get().uiSession);
+	appendChatMessage(self ? self->qsName : tr("You"), html, true, privateMessage, self ? self->uiSession : 0, self);
+}
+
+void MainWindow::appendSystemChatMessage(const QString &html) {
+	if (!m_chatView) {
+		return;
+	}
+
+	ChatEntry entry;
+	entry.type  = ChatEntry::Type::System;
+	entry.html  = html;
+	entry.plain = ChatModel::htmlToPlain(html);
+	m_chatView->model()->append(std::move(entry));
+}
+
+void MainWindow::applyMusicPanelSettings() {
+	if (!m_musicPanel) {
+		return;
+	}
+
+	const QUrl url = QUrl::fromUserInput(Global::get().s.qsMusicPanelUrl);
+	if (url != m_musicPanel->currentUrl()) {
+		m_musicPanel->navigate(url);
+	}
+	if (Global::get().s.wlWindowLayout != Settings::LayoutCustom) {
+		m_musicPanel->setVisible(Global::get().s.bShowMusicPanel);
+	}
 }
 
 void MainWindow::customEvent(QEvent *evt) {

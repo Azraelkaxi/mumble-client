@@ -105,8 +105,11 @@
    <property name="features">
     <set>QDockWidget::DockWidgetClosable|QDockWidget::DockWidgetMovable</set>
    </property>
-   <property name="windowTitle">
+	<property name="windowTitle">
     <string>Log</string>
+   </property>
+   <property name="visible">
+    <bool>false</bool>
    </property>
    <attribute name="dockWidgetArea">
     <number>1</number>

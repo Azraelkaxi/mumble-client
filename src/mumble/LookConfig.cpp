@@ -12,9 +12,15 @@
 #include "SearchDialog.h"
 #include "Global.h"
 
+#include <QCheckBox>
 #include <QColorDialog>
 #include <QDesktopServices>
+#include <QDir>
+#include <QGroupBox>
+#include <QLabel>
+#include <QLineEdit>
 #include <QSystemTrayIcon>
+#include <QVBoxLayout>
 #include <QtCore/QFileSystemWatcher>
 #include <QtCore/QStack>
 #include <QtCore/QTimer>
@@ -42,6 +48,19 @@ LookConfig::LookConfig(Settings &st) : ConfigWidget(st) {
 #endif
 
 	qcbLanguage->addItem(tr("System default"));
+
+	QGroupBox *qgbMusicPanel = new QGroupBox(tr("Music panel"), this);
+	QVBoxLayout *musicLayout = new QVBoxLayout(qgbMusicPanel);
+	qcbShowMusicPanel        = new QCheckBox(tr("Show music panel"), qgbMusicPanel);
+	qleMusicPanelUrl         = new QLineEdit(qgbMusicPanel);
+	qleMusicPanelUrl->setPlaceholderText(QStringLiteral("http://122.51.50.121:8181/"));
+	qleMusicPanelUrl->setAccessibleName(tr("Music panel URL"));
+	QLabel *urlLabel = new QLabel(tr("URL:"), qgbMusicPanel);
+	urlLabel->setBuddy(qleMusicPanelUrl);
+	musicLayout->addWidget(qcbShowMusicPanel);
+	musicLayout->addWidget(urlLabel);
+	musicLayout->addWidget(qleMusicPanelUrl);
+	gridLayout_4->addWidget(qgbMusicPanel, 7, 0, 1, 2);
 	QDir d(QLatin1String(":"), QLatin1String("mumble_*.qm"), QDir::Name, QDir::Files);
 	for (const QString &key : d.entryList()) {
 		QString cc        = key.mid(7, key.indexOf(QLatin1Char('.')) - 7);
@@ -245,6 +264,8 @@ void LookConfig::load(const Settings &r) {
 	loadCheckBox(qcbHighContrast, r.bHighContrast);
 	loadCheckBox(qcbChatBarUseSelection, r.bChatBarUseSelection);
 	loadCheckBox(qcbFilterHidesEmptyChannels, r.bFilterHidesEmptyChannels);
+	loadCheckBox(qcbShowMusicPanel, r.bShowMusicPanel);
+	qleMusicPanelUrl->setText(r.qsMusicPanelUrl);
 
 	reloadThemes();
 	const std::optional< ThemeInfo::StyleInfo > configuredStyle     = Themes::getThemeStyle(r, false);
@@ -321,6 +342,11 @@ void LookConfig::save() const {
 	s.bHighContrast             = qcbHighContrast->isChecked();
 	s.bChatBarUseSelection      = qcbChatBarUseSelection->isChecked();
 	s.bFilterHidesEmptyChannels = qcbFilterHidesEmptyChannels->isChecked();
+	s.bShowMusicPanel           = qcbShowMusicPanel->isChecked();
+	s.qsMusicPanelUrl           = qleMusicPanelUrl->text().trimmed();
+	if (s.qsMusicPanelUrl.isEmpty()) {
+		s.qsMusicPanelUrl = QStringLiteral("http://122.51.50.121:8181/");
+	}
 
 	StyleType styleType = getStyleType();
 	if (s.styleType != styleType) {
@@ -366,6 +392,7 @@ void LookConfig::save() const {
 void LookConfig::accept() const {
 	Global::get().mw->setShowDockTitleBars((Global::get().s.wlWindowLayout == Settings::LayoutCustom)
 										   && !Global::get().s.bLockLayout);
+	Global::get().mw->applyMusicPanelSettings();
 }
 
 StyleType LookConfig::getStyleType() const {

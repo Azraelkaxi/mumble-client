@@ -10,6 +10,7 @@
 #include <QtCore/QtGlobal>
 #include <QtNetwork/QAbstractSocket>
 #include <QtWidgets/QMainWindow>
+#include <QtWidgets/QDockWidget>
 
 #include "CustomElements.h"
 #include "Log.h"
@@ -50,6 +51,8 @@ class SearchDialog;
 class MenuLabel;
 class ListenerVolumeSlider;
 class UserLocalVolumeSlider;
+class ChatView;
+class MusicPanel;
 
 struct ShortcutTarget;
 
@@ -116,7 +119,11 @@ public:
 	GlobalShortcut *gsCycleListenerAttenuationMode, *gsListenerAttenuationUp, *gsListenerAttenuationDown;
 	GlobalShortcut *gsAdaptivePush;
 
-	DockTitleBar *dtbLogDockTitle, *dtbChatDockTitle;
+	DockTitleBar *dtbLogDockTitle, *dtbChatDockTitle, *dtbUsersDockTitle = nullptr, *dtbMusicDockTitle = nullptr;
+
+	ChatView *m_chatView     = nullptr;
+	MusicPanel *m_musicPanel = nullptr;
+	QDockWidget *qdwUsers    = nullptr;
 
 	ACLEditor *aclEdit;
 	BanEditor *banEdit;
@@ -157,6 +164,11 @@ public:
 	void updateChatBar();
 	void openTextMessageDialog(ClientUser *p);
 	void openUserLocalNicknameDialog(const ClientUser &p);
+	void appendChatMessage(const QString &senderName, const QString &html, bool ownMessage, bool privateMessage,
+						   unsigned int session = 0, ClientUser *user = nullptr);
+	void appendOwnChatMessage(const QString &html, bool privateMessage);
+	void appendSystemChatMessage(const QString &html);
+	void applyMusicPanelSettings();
 
 #ifdef Q_OS_WIN
 	bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) Q_DECL_OVERRIDE;

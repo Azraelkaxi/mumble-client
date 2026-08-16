@@ -179,7 +179,9 @@
 	PROCESS(ui, MAX_LOG_LENGTH_KEY, iMaxLogBlocks)                               \
 	PROCESS(ui, USE_24H_CLOCK_KEY, bLog24HourClock)                              \
 	PROCESS(ui, LOG_MESSAGE_MARGINS_KEY, iChatMessageMargins)                    \
-	PROCESS(ui, DISABLE_PUBLIC_SERVER_LIST_KEY, bDisablePublicList)
+	PROCESS(ui, DISABLE_PUBLIC_SERVER_LIST_KEY, bDisablePublicList)              \
+	PROCESS(ui, MUSIC_PANEL_URL_KEY, qsMusicPanelUrl)                            \
+	PROCESS(ui, SHOW_MUSIC_PANEL_KEY, bShowMusicPanel)
 
 
 #define UPDATE_SETTINGS                                         \

@@ -33,6 +33,7 @@ option(portaudio "Build support for PortAudio" ON)
 
 option(plugin-debug "Build Mumble with debug output for plugin developers." OFF)
 option(plugin-callback-debug "Build Mumble with debug output for plugin callbacks inside of Mumble." OFF)
+option(webengine "Embed the music panel using Qt WebEngine." ON)
 
 if(WIN32)
 	option(asio "Build support for ASIO audio input." OFF)
@@ -127,6 +128,12 @@ set(MUMBLE_SOURCES
 	"Cert.h"
 	"Cert.ui"
 	"ChannelFilterMode.h"
+	"ChatBubbleDelegate.cpp"
+	"ChatBubbleDelegate.h"
+	"ChatModel.cpp"
+	"ChatModel.h"
+	"ChatView.cpp"
+	"ChatView.h"
 	"ClientUser.cpp"
 	"ClientUser.h"
 	"ConfigDialog.cpp"
@@ -182,6 +189,8 @@ set(MUMBLE_SOURCES
 	"MenuLabel.cpp"
 	"MenuLabel.h"
 	"Messages.cpp"
+	"MusicPanel.cpp"
+	"MusicPanel.h"
 	"MumbleApplication.cpp"
 	"MumbleApplication.h"
 	"NetworkConfig.cpp"
@@ -572,6 +581,33 @@ target_link_libraries(mumble_client_object_lib
 		Qt6::Widgets
 )
 
+if(webengine)
+	find_pkg(Qt6 COMPONENTS WebEngineWidgets QUIET)
+	if(TARGET Qt6::WebEngineWidgets)
+		target_compile_definitions(mumble_client_object_lib PUBLIC "USE_WEBENGINE")
+		target_link_libraries(mumble_client_object_lib PUBLIC Qt6::WebEngineWidgets)
+		message(STATUS "Qt WebEngine found - music panel will be embedded")
+	else()
+		message(STATUS "Qt WebEngine not found - music panel will use WebView2 on Windows when available")
+	endif()
+endif()
+
+if(WIN32)
+	target_sources(mumble_client_object_lib PRIVATE
+		"WebView2Host.cpp"
+		"WebView2Host.h"
+	)
+	target_include_directories(mumble_client_object_lib PRIVATE "${CMAKE_SOURCE_DIR}/3rdparty/webview2/include")
+	target_compile_definitions(mumble_client_object_lib PUBLIC "USE_WEBVIEW2")
+	set_source_files_properties("WebView2Host.cpp" PROPERTIES SKIP_UNITY_BUILD_INCLUSION TRUE)
+	add_custom_command(TARGET mumble POST_BUILD
+		COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+			"${CMAKE_SOURCE_DIR}/3rdparty/webview2/x64/WebView2Loader.dll"
+			"$<TARGET_FILE_DIR:mumble>/WebView2Loader.dll"
+		COMMENT "Copying WebView2Loader.dll next to mumble.exe"
+	)
+endif()
+
 if(static)
 	if(TARGET Qt6::QSQLiteDriverPlugin)
 		include_qt_plugin(mumble_client_object_lib PRIVATE "QSQLiteDriverPlugin")
@@ -658,6 +694,8 @@ if(WIN32)
 			dxguid.lib
 			hid.lib
 			wintrust.lib
+			crypt32.lib
+			shlwapi.lib
 	)
 else()
 	target_sources(mumble_client_object_lib PRIVATE "SharedMemory_unix.cpp")

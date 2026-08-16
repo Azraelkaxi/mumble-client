@@ -440,6 +440,8 @@ struct Settings {
 	bool bFilterHidesEmptyChannels       = true;
 	bool bFilterActive                   = false;
 	bool bShowContextMenuInMenuBar       = false;
+	QString qsMusicPanelUrl              = QStringLiteral("http://122.51.50.121:8181/");
+	bool bShowMusicPanel                 = true;
 
 	// Search settings
 	bool searchForUsers                                     = true;

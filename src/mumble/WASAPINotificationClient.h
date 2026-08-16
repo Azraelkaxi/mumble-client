@@ -8,7 +8,16 @@
 
 #include <QtCore/QMutex>
 #include <QtCore/QObject>
+
+#ifdef __MINGW32__
+// combaseapi.h typedefs a Windows type named ServerInformation, which collides
+// with Mumble's dialog class when AUTOMOC concatenates moc files.
+#	define ServerInformation Win32ServerInformation
+#endif
 #include <mmdeviceapi.h>
+#ifdef __MINGW32__
+#	undef ServerInformation
+#endif
 
 /**
  * @brief Singleton for acting on WASAPINotification events for given devices.

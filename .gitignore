@@ -46,6 +46,7 @@ doxygen/
 .DS_Store
 .directory
 build/
+dist-share/
 compile_commands.json
 .devcontainer/*
 __pycache__/

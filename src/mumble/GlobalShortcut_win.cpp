@@ -38,6 +38,10 @@ extern "C" {
 // clang-format on
 }
 
+#ifndef HID_USAGE_GENERIC_MULTI_AXIS_CONTROLLER
+#	define HID_USAGE_GENERIC_MULTI_AXIS_CONTROLLER ((USAGE) 0x08)
+#endif
+
 #include <utf8/cpp11.h>
 
 // From os_win.cpp

@@ -736,6 +736,26 @@ void Log::log(MsgType mt, const QString &console, const QString &terse, bool own
 
 	QString plain = QTextDocumentFragment::fromHtml(console).toPlainText();
 
+	switch (mt) {
+		case UserJoin:
+		case UserLeave:
+		case ChannelJoin:
+		case ChannelLeave:
+		case ChannelJoinConnect:
+		case ChannelLeaveDisconnect:
+		case ServerConnected:
+		case ServerDisconnected:
+		case UserKicked:
+		case YouKicked:
+		case UserRenamed:
+			if (Global::get().mw) {
+				Global::get().mw->appendSystemChatMessage(console);
+			}
+			break;
+		default:
+			break;
+	}
+
 	quint32 flags = Global::get().s.qmMessages.value(mt);
 
 	// Message output on console

@@ -14,6 +14,11 @@
 #include <QtCore/QObject>
 #include <QtCore/QUuid>
 
+#ifdef __MINGW32__
+// combaseapi.h typedefs a Windows type named ServerInformation, which collides
+// with Mumble's dialog class when AUTOMOC concatenates moc files.
+#	define ServerInformation Win32ServerInformation
+#endif
 #include <audioclient.h>
 #include <avrt.h>
 #include <functiondiscoverykeys.h>
@@ -27,6 +32,9 @@
 #include <audiopolicy.h>
 #include <functiondiscoverykeys_devpkey.h>
 #include <propidl.h>
+#ifdef __MINGW32__
+#	undef ServerInformation
+#endif
 
 class WASAPISystem : public QObject {
 private:

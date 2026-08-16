@@ -17,6 +17,8 @@
 
 class QFileSystemWatcher;
 class QTimer;
+class QCheckBox;
+class QLineEdit;
 
 class LookConfig : public ConfigWidget, Ui::LookConfig {
 private:
@@ -55,6 +57,9 @@ private:
 	QTimer *m_themeDirectoryDebouncer;
 	/// Watcher to keep theme list up to date with user theme directory
 	QFileSystemWatcher *m_themeDirectoryWatcher;
+
+	QCheckBox *qcbShowMusicPanel;
+	QLineEdit *qleMusicPanelUrl;
 };
 
 #endif
