@@ -212,6 +212,8 @@ const SettingsKey LOG_MESSAGE_MARGINS_KEY              = { "log_message_margins"
 const SettingsKey DISABLE_PUBLIC_SERVER_LIST_KEY       = { "disable_public_server_list" };
 const SettingsKey MUSIC_PANEL_URL_KEY                  = { "music_panel_url" };
 const SettingsKey SHOW_MUSIC_PANEL_KEY                 = { "show_music_panel" };
+const SettingsKey UI_LAYOUT_EPOCH_KEY                  = { "ui_layout_epoch" };
+const SettingsKey STAGE_SPLITTER_KEY                   = { "stage_splitter" };
 
 // Last connection
 const SettingsKey LAST_USERNAME_KEY    = { "username" };

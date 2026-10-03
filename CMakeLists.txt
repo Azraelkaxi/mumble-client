@@ -18,7 +18,7 @@ if ("${BUILD_NUMBER}" STREQUAL "")
 endif()
 
 project(mumble
-	VERSION "1.7.${BUILD_NUMBER}"
+	VERSION "1.8.${BUILD_NUMBER}"
 	DESCRIPTION "Open source, low-latency, high quality voice chat."
 	HOMEPAGE_URL "https://www.mumble.info"
 	LANGUAGES "C" "CXX"

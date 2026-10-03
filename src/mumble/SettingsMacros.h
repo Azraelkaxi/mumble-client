@@ -181,7 +181,9 @@
 	PROCESS(ui, LOG_MESSAGE_MARGINS_KEY, iChatMessageMargins)                    \
 	PROCESS(ui, DISABLE_PUBLIC_SERVER_LIST_KEY, bDisablePublicList)              \
 	PROCESS(ui, MUSIC_PANEL_URL_KEY, qsMusicPanelUrl)                            \
-	PROCESS(ui, SHOW_MUSIC_PANEL_KEY, bShowMusicPanel)
+	PROCESS(ui, SHOW_MUSIC_PANEL_KEY, bShowMusicPanel)                           \
+	PROCESS(ui, UI_LAYOUT_EPOCH_KEY, iUiLayoutEpoch)                             \
+	PROCESS(ui, STAGE_SPLITTER_KEY, qbaStageSplitter)
 
 
 #define UPDATE_SETTINGS                                         \

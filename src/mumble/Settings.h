@@ -443,6 +443,9 @@ struct Settings {
 	bool bShowContextMenuInMenuBar       = false;
 	QString qsMusicPanelUrl              = QStringLiteral("http://122.51.50.121:8181/");
 	bool bShowMusicPanel                 = true;
+	/// Bumped when the main-window stage layout should replace a saved arrangement.
+	int iUiLayoutEpoch                   = 0;
+	QByteArray qbaStageSplitter          = {};
 
 	// Search settings
 	bool searchForUsers                                     = true;

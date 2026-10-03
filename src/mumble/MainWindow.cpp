@@ -59,10 +59,18 @@
 #include "UserLocalVolumeSlider.h"
 #include "UserModel.h"
 #include "Utils.h"
+#include "Version.h"
 #include "VersionCheck.h"
 #include "ViewCert.h"
 #include "VoiceRecorderDialog.h"
 #include "Global.h"
+
+#include <QAction>
+#include <QLabel>
+#include <QSignalBlocker>
+#include <QSplitter>
+#include <QTimer>
+#include <QToolButton>
 
 #ifdef Q_OS_WIN
 #	include "TaskList.h"
@@ -566,22 +574,86 @@ void MainWindow::setupGui() {
 	qdwUsers->setObjectName(QLatin1String("qdwUsers"));
 	qdwUsers->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable);
 	qdwUsers->setWidget(qtvUsers);
-	qtvUsers->setMinimumWidth(180);
-	dtbUsersDockTitle = new DockTitleBar();
-	qdwUsers->setTitleBarWidget(dtbUsersDockTitle);
-	qdwUsers->installEventFilter(dtbUsersDockTitle);
-	qdwUsers->toggleViewAction()->setText(tr("Contacts"));
+	qtvUsers->setMinimumWidth(200);
+	qdwUsers->setWindowTitle(tr("房间"));
+	qdwUsers->toggleViewAction()->setText(tr("房间"));
+	auto *usersTitle = new QLabel(tr("房间"), qdwUsers);
+	usersTitle->setObjectName(QLatin1String("usersDockTitle"));
+	usersTitle->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
+	usersTitle->setMinimumHeight(36);
+	usersTitle->setStyleSheet(QStringLiteral(
+		"QLabel#usersDockTitle {"
+		"background-color: #1b140c;"
+		"color: #f6c453;"
+		"font-size: 14px;"
+		"font-weight: 700;"
+		"padding-left: 14px;"
+		"border-bottom: 2px solid #f0b429;"
+		"}"));
+	qdwUsers->setTitleBarWidget(usersTitle);
 	addDockWidget(Qt::LeftDockWidgetArea, qdwUsers);
 
 	m_musicPanel = new MusicPanel(this);
-	dtbMusicDockTitle = new DockTitleBar();
-	m_musicPanel->setTitleBarWidget(dtbMusicDockTitle);
-	m_musicPanel->installEventFilter(dtbMusicDockTitle);
-	m_musicPanel->toggleViewAction()->setText(tr("Music"));
-	addDockWidget(Qt::RightDockWidgetArea, m_musicPanel);
-	applyMusicPanelSettings();
+	m_chatView->setMinimumHeight(160);
 
-	setCentralWidget(m_chatView);
+	m_stage = new QSplitter(Qt::Vertical, this);
+	m_stage->setObjectName(QLatin1String("stageSplitter"));
+	m_stage->setChildrenCollapsible(false);
+	m_stage->setHandleWidth(7);
+	m_stage->setStyleSheet(QStringLiteral(
+		"QSplitter#stageSplitter::handle { background: #e6d3a3; }"
+		"QSplitter#stageSplitter::handle:hover { background: #f0b429; }"));
+	m_stage->addWidget(m_musicPanel);
+	m_stage->addWidget(m_chatView);
+	m_stage->setStretchFactor(0, 3);
+	m_stage->setStretchFactor(1, 1);
+
+	qaMusicPanel = new QAction(tr("点歌台"), this);
+	qaMusicPanel->setObjectName(QLatin1String("qaMusicPanel"));
+	qaMusicPanel->setCheckable(true);
+	qaMusicPanel->setChecked(Global::get().s.bShowMusicPanel);
+	qaMusicPanel->setToolTip(tr("显示或收起点歌台"));
+	connect(qaMusicPanel, &QAction::toggled, this, [this](bool checked) {
+		Global::get().s.bShowMusicPanel = checked;
+		if (!m_musicPanel || Global::get().s.bMinimalView) {
+			return;
+		}
+		m_musicPanel->setVisible(checked);
+		if (checked && m_stage) {
+			const int height     = qMax(m_stage->height(), 480);
+			const int chatHeight = qBound(180, height / 4, 260);
+			m_stage->setSizes({ qMax(320, height - chatHeight), chatHeight });
+		}
+	});
+	qmConfig->insertAction(qaConfigDialog, qaMusicPanel);
+
+	auto *musicButton = new QToolButton(qtIconToolbar);
+	musicButton->setObjectName(QLatin1String("musicToolbarButton"));
+	musicButton->setDefaultAction(qaMusicPanel);
+	musicButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+	musicButton->setCursor(Qt::PointingHandCursor);
+	musicButton->setStyleSheet(QStringLiteral(
+		"QToolButton#musicToolbarButton {"
+		"background-color: #f0b429;"
+		"color: #1b140c;"
+		"font-size: 15px;"
+		"font-weight: 800;"
+		"padding: 5px 16px;"
+		"border: none;"
+		"border-radius: 7px;"
+		"margin: 3px 8px;"
+		"}"
+		"QToolButton#musicToolbarButton:hover { background-color: #ffd56a; }"
+		"QToolButton#musicToolbarButton:!checked {"
+		"background-color: #3a2e1c;"
+		"color: #f0b429;"
+		"border: 1px solid #f0b429;"
+		"}"));
+	qtIconToolbar->insertWidget(qaAudioMute, musicButton);
+
+	applyMusicPanelSettings();
+	setCentralWidget(m_stage);
+	setMinimumSize(1024, 680);
 	qdwChat->hide();
 	qdwLog->hide();
 
@@ -635,9 +707,9 @@ void MainWindow::setupGui() {
 void MainWindow::updateWindowTitle() {
 	QString title;
 	if (Global::get().s.bMinimalView) {
-		title = tr("曼波 kaxi特供版 - Minimal View");
+		title = tr("曼波 kaxi特供版 %1 - Minimal View").arg(Version::getRelease());
 	} else {
-		title = tr("曼波 kaxi特供版");
+		title = tr("曼波 kaxi特供版 %1").arg(Version::getRelease());
 	}
 
 	if (!Global::get().windowTitlePostfix.isEmpty()) {
@@ -679,9 +751,6 @@ void MainWindow::setShowDockTitleBars(bool doShow) {
 	dtbChatDockTitle->setEnabled(doShow);
 	if (dtbUsersDockTitle) {
 		dtbUsersDockTitle->setEnabled(doShow);
-	}
-	if (dtbMusicDockTitle) {
-		dtbMusicDockTitle->setEnabled(doShow);
 	}
 }
 
@@ -797,6 +866,36 @@ void MainWindow::hideEvent(QHideEvent *e) {
 
 void MainWindow::showEvent(QShowEvent *e) {
 	QMainWindow::showEvent(e);
+	if (m_stageLayoutApplied || !m_stage) {
+		return;
+	}
+	m_stageLayoutApplied = true;
+	QTimer::singleShot(0, this, [this]() { applyStageLayout(); });
+}
+
+void MainWindow::applyStageLayout() {
+	if (!m_stage) {
+		return;
+	}
+
+	if (m_applyDefaultStage) {
+		resize(1280, 800);
+		if (qdwUsers) {
+			resizeDocks({ qdwUsers }, { 260 }, Qt::Horizontal);
+		}
+	}
+
+	if (Global::get().s.qbaStageSplitter.isEmpty()) {
+		int height = m_stage->height();
+		if (height < 240) {
+			height = qMax(480, this->height() - 140);
+		}
+		const int chatHeight = qBound(180, height / 4, 260);
+		m_stage->setSizes({ qMax(320, height - chatHeight), chatHeight });
+		storeState(Global::get().s.bMinimalView);
+		Global::get().s.save();
+	}
+	m_applyDefaultStage = false;
 }
 
 void MainWindow::changeEvent(QEvent *e) {
@@ -916,7 +1015,9 @@ QMenu *MainWindow::createPopupMenu() {
 		QMenu *menu = new QMenu(this);
 		menu->addAction(qdwUsers->toggleViewAction());
 		menu->addAction(qdwLog->toggleViewAction());
-		menu->addAction(m_musicPanel->toggleViewAction());
+		if (qaMusicPanel) {
+			menu->addAction(qaMusicPanel);
+		}
 		menu->addAction(qtIconToolbar->toggleViewAction());
 
 		return menu;
@@ -1489,6 +1590,21 @@ void MainWindow::loadState(const bool minimalView) {
 	QByteArray geometry;
 	QByteArray state;
 
+	if (Global::get().s.iUiLayoutEpoch < 180) {
+		Global::get().s.qbaMinimalViewGeometry = QByteArray();
+		Global::get().s.qbaMinimalViewState    = QByteArray();
+		Global::get().s.qbaMainWindowGeometry  = QByteArray();
+		Global::get().s.qbaMainWindowState     = QByteArray();
+		Global::get().s.qbaStageSplitter       = QByteArray();
+		Global::get().s.bShowMusicPanel        = true;
+		Global::get().s.iUiLayoutEpoch         = 180;
+		m_applyDefaultStage                    = true;
+		if (qaMusicPanel) {
+			const QSignalBlocker blocker(qaMusicPanel);
+			qaMusicPanel->setChecked(true);
+		}
+	}
+
 	if (minimalView) {
 		geometry                               = Global::get().s.qbaMinimalViewGeometry;
 		state                                  = Global::get().s.qbaMinimalViewState;
@@ -1515,6 +1631,10 @@ void MainWindow::loadState(const bool minimalView) {
 		restoreState(state, stateVersion());
 	}
 
+	if (m_stage && !Global::get().s.qbaStageSplitter.isEmpty()) {
+		m_stage->restoreState(Global::get().s.qbaStageSplitter);
+	}
+
 	qInfo() << "Successfully restored window state and geometry";
 
 	// Write everything back as we did not crash during the restore
@@ -1535,6 +1655,10 @@ void MainWindow::storeState(const bool minimalView) {
 		Global::get().s.qbaMainWindowGeometry = saveGeometry();
 		Global::get().s.qbaMainWindowState    = saveState(stateVersion());
 	}
+
+	if (m_stage && m_stage->height() > 200) {
+		Global::get().s.qbaStageSplitter = m_stage->saveState();
+	}
 }
 
 void MainWindow::setupView(bool toggle_minimize) {
@@ -1551,11 +1675,6 @@ void MainWindow::setupView(bool toggle_minimize) {
 				addDockWidget(Qt::LeftDockWidgetArea, qdwUsers);
 				qdwUsers->show();
 			}
-			if (m_musicPanel) {
-				removeDockWidget(m_musicPanel);
-				addDockWidget(Qt::RightDockWidgetArea, m_musicPanel);
-				m_musicPanel->setVisible(Global::get().s.bShowMusicPanel);
-			}
 			addDockWidget(Qt::BottomDockWidgetArea, qdwLog);
 			qdwLog->hide();
 			qdwChat->hide();
@@ -1563,9 +1682,6 @@ void MainWindow::setupView(bool toggle_minimize) {
 		default:
 			if (qdwUsers) {
 				qdwUsers->show();
-			}
-			if (m_musicPanel) {
-				m_musicPanel->setVisible(Global::get().s.bShowMusicPanel);
 			}
 			qdwChat->hide();
 			break;
@@ -1643,13 +1759,14 @@ void MainWindow::setupView(bool toggle_minimize) {
 
 	// Explicitly hide UI elements, if we're entering minimal view
 	// Note that showing them again is handled above via restoreState/restoreGeometry calls
+	if (m_musicPanel) {
+		m_musicPanel->setVisible(showit && Global::get().s.bShowMusicPanel);
+	}
+
 	if (!showit) {
 		qdwLog->setVisible(false);
 		qdwChat->setVisible(false);
 		qtIconToolbar->setVisible(false);
-		if (m_musicPanel) {
-			m_musicPanel->setVisible(false);
-		}
 	}
 	menuBar()->setVisible(showit);
 
@@ -4012,8 +4129,12 @@ void MainWindow::applyMusicPanelSettings() {
 	if (url != m_musicPanel->currentUrl()) {
 		m_musicPanel->navigate(url);
 	}
-	if (Global::get().s.wlWindowLayout != Settings::LayoutCustom) {
+	if (!Global::get().s.bMinimalView) {
 		m_musicPanel->setVisible(Global::get().s.bShowMusicPanel);
+	}
+	if (qaMusicPanel && qaMusicPanel->isChecked() != Global::get().s.bShowMusicPanel) {
+		const QSignalBlocker blocker(qaMusicPanel);
+		qaMusicPanel->setChecked(Global::get().s.bShowMusicPanel);
 	}
 }
 

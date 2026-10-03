@@ -6,10 +6,12 @@
 #ifndef MUMBLE_MUMBLE_MUSICPANEL_H_
 #define MUMBLE_MUMBLE_MUSICPANEL_H_
 
-#include <QDockWidget>
+#include <QFrame>
 #include <QUrl>
 
+class QLabel;
 class QPushButton;
+class QStackedWidget;
 
 #ifdef USE_WEBENGINE
 class QWebEngineView;
@@ -18,7 +20,7 @@ class QWebEngineView;
 class WebView2Host;
 #endif
 
-class MusicPanel : public QDockWidget {
+class MusicPanel : public QFrame {
 	Q_OBJECT
 	Q_DISABLE_COPY(MusicPanel)
 
@@ -37,9 +39,14 @@ private slots:
 
 private:
 	void setupPlaceholder(const QString &message);
+	void buildHeader();
 
 	QUrl m_url;
-	QPushButton *m_openButton = nullptr;
+	QStackedWidget *m_stack     = nullptr;
+	QWidget *m_placeholder      = nullptr;
+	QLabel *m_placeholderLabel  = nullptr;
+	QPushButton *m_openButton   = nullptr;
+	bool m_fallbackShown        = false;
 #ifdef USE_WEBENGINE
 	QWebEngineView *m_webView = nullptr;
 #endif

@@ -57,11 +57,11 @@ ChatView::ChatView(ChatbarTextEdit *chatEdit, QWidget *parent)
 	layout->addWidget(inputContainer);
 
 	setStyleSheet(QStringLiteral(
-		"#ChatView { background-color: #EDEDED; }"
-		"#chatHeader { background-color: #F7F7F7; color: #191919; font-size: 15px; font-weight: 600; "
-		"padding: 12px 16px; border-bottom: 1px solid #D9D9D9; }"
-		"#chatList { background-color: #EDEDED; border: none; }"
-		"#chatInputContainer { background-color: #FFFFFF; border-top: 1px solid #D9D9D9; }"));
+		"#ChatView { background-color: #F6F1E7; }"
+		"#chatHeader { background-color: #F3EBDD; color: #3A3428; font-size: 13px; font-weight: 600; "
+		"padding: 8px 14px; border-bottom: 1px solid #E4D5B5; }"
+		"#chatList { background-color: #F6F1E7; border: none; }"
+		"#chatInputContainer { background-color: #FFFDF8; border-top: 1px solid #E4D5B5; }"));
 
 	connect(m_model, &QAbstractItemModel::rowsInserted, this, &ChatView::onRowsInserted);
 }

@@ -48,6 +48,9 @@ namespace Search {
 class SearchDialog;
 }
 
+class QAction;
+class QSplitter;
+
 class MenuLabel;
 class ListenerVolumeSlider;
 class UserLocalVolumeSlider;
@@ -119,11 +122,15 @@ public:
 	GlobalShortcut *gsCycleListenerAttenuationMode, *gsListenerAttenuationUp, *gsListenerAttenuationDown;
 	GlobalShortcut *gsAdaptivePush;
 
-	DockTitleBar *dtbLogDockTitle, *dtbChatDockTitle, *dtbUsersDockTitle = nullptr, *dtbMusicDockTitle = nullptr;
+	DockTitleBar *dtbLogDockTitle, *dtbChatDockTitle, *dtbUsersDockTitle = nullptr;
 
 	ChatView *m_chatView     = nullptr;
 	MusicPanel *m_musicPanel = nullptr;
+	QSplitter *m_stage       = nullptr;
+	QAction *qaMusicPanel    = nullptr;
 	QDockWidget *qdwUsers    = nullptr;
+	bool m_stageLayoutApplied = false;
+	bool m_applyDefaultStage  = false;
 
 	ACLEditor *aclEdit;
 	BanEditor *banEdit;
@@ -160,6 +167,7 @@ public:
 
 	void loadState(bool minimalView);
 	void storeState(bool minimalView);
+	void applyStageLayout();
 
 	void updateChatBar();
 	void openTextMessageDialog(ClientUser *p);
