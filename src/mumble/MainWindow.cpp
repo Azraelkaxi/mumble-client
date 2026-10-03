@@ -133,7 +133,10 @@ MainWindow::MainWindow(QWidget *p)
 	else
 		SvgIcon::addSvgPixmapsToIcon(qiIcon, QLatin1String("skin:mumble.svg"));
 #else
-	{ SvgIcon::addSvgPixmapsToIcon(qiIcon, QLatin1String("skin:mumble.svg")); }
+	if (QFile::exists(QLatin1String("skin:mumble.ico")))
+		qiIcon.addFile(QLatin1String("skin:mumble.ico"));
+	else
+		SvgIcon::addSvgPixmapsToIcon(qiIcon, QLatin1String("skin:mumble.svg"));
 
 	// Set application icon except on MacOSX, where the window-icon
 	// shown in the title-bar usually serves as a draggable version of the
@@ -632,9 +635,9 @@ void MainWindow::setupGui() {
 void MainWindow::updateWindowTitle() {
 	QString title;
 	if (Global::get().s.bMinimalView) {
-		title = tr("Mumble - Minimal View");
+		title = tr("曼波 kaxi特供版 - Minimal View");
 	} else {
-		title = tr("Mumble");
+		title = tr("曼波 kaxi特供版");
 	}
 
 	if (!Global::get().windowTitlePostfix.isEmpty()) {

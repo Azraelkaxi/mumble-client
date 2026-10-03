@@ -660,6 +660,11 @@ int main(int argc, char **argv) {
 	}
 #endif
 
+	// Load the default language before reading settings, so dialogs shown while
+	// loading (for example the backup-settings prompt) are already translated.
+	Mumble::Translations::LifetimeGuard defaultTranslationGuard = Mumble::Translations::installTranslators(
+		QLocale(QLatin1String("zh_CN")), a, extraTranslationDirs);
+
 	// Load preferences
 	if (settingsFile.isEmpty()) {
 		Global::get().s.load(options.skipSettingsBackupPrompt);

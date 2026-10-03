@@ -6,6 +6,7 @@
 #include "VersionCheck.h"
 
 #include "MainWindow.h"
+#include "NetworkConfig.h"
 #include "Utils.h"
 #include "WebFetch.h"
 #include "Global.h"
@@ -14,18 +15,28 @@
 #	include "win.h"
 #endif
 
+#include <QtCore/QEventLoop>
+#include <QtCore/QFile>
 #include <QtCore/QUrlQuery>
+#include <QtGui/QFont>
+#include <QtNetwork/QNetworkReply>
+#include <QtWidgets/QDialog>
+#include <QtWidgets/QHBoxLayout>
+#include <QtWidgets/QLabel>
 #include <QtWidgets/QMessageBox>
+#include <QtWidgets/QProgressBar>
+#include <QtWidgets/QPushButton>
+#include <QtWidgets/QVBoxLayout>
 #include <QtXml/QDomDocument>
 
 #include <QtConcurrent/QtConcurrent>
 
 #ifdef Q_OS_WIN
 #	include <shellapi.h>
-#	include <softpub.h>
 #endif
 
-VersionCheck::VersionCheck(bool autocheck, QObject *p, bool focus) : QObject(p), m_preparationWatcher() {
+VersionCheck::VersionCheck(bool autocheck, QObject *p, bool focus)
+	: QObject(p), m_preparationWatcher(), m_interactive(!autocheck && !focus) {
 	connect(&m_preparationWatcher, &QFutureWatcher< void >::finished, this, &VersionCheck::performRequest);
 
 	QFuture< void > future = QtConcurrent::run([this, autocheck, focus]() {
@@ -80,131 +91,393 @@ void VersionCheck::performRequest() {
 	WebFetch::fetch(QLatin1String("update"), m_requestURL, this, SLOT(fetched(QByteArray, QUrl)));
 }
 
+#ifdef Q_OS_WIN
+static QString snapshotsDirectory() {
+	const QString dir = Global::get().qdBasePath.absoluteFilePath(QLatin1String("Snapshots"));
+	QDir().mkpath(dir);
+	return dir;
+}
+
+static bool launchInstaller(const QString &filename) {
+	SHELLEXECUTEINFOW execinfo;
+	const std::wstring filenative = filename.toStdWString();
+	const std::wstring dirnative  = QDir::toNativeSeparators(QDir::tempPath()).toStdWString();
+	ZeroMemory(&execinfo, sizeof(execinfo));
+	execinfo.cbSize      = sizeof(execinfo);
+	execinfo.lpFile      = filenative.c_str();
+	execinfo.lpDirectory = dirnative.c_str();
+	execinfo.nShow       = SW_NORMAL;
+
+	if (!ShellExecuteExW(&execinfo)) {
+		return false;
+	}
+
+	Global::get().mw->forceQuit = true;
+	qApp->closeAllWindows();
+	return true;
+}
+
+static QString formatBytes(qint64 bytes) {
+	if (bytes < 0) {
+		bytes = 0;
+	}
+	if (bytes < 1024 * 1024) {
+		return QString::number(bytes / 1024.0, 'f', 0) + QLatin1String(" KB");
+	}
+	return QString::number(bytes / (1024.0 * 1024.0), 'f', 1) + QLatin1String(" MB");
+}
+#endif
+
 void VersionCheck::fetched(QByteArray a, QUrl url) {
-	if (!a.isNull()) {
-		if (!a.isEmpty()) {
-#ifdef SNAPSHOT_BUILD
-			if (url.path() == QLatin1String("/v1/banner")) {
+	if (a.isNull()) {
+		const QString message = tr("Mumble failed to retrieve version information from the update server (%1).")
+									.arg(QLatin1String("http://122.51.50.121"));
+		if (m_interactive) {
+			QMessageBox::warning(Global::get().mw, tr("Check for updates"), message);
+		} else {
+			Global::get().mw->msgBox(message);
+		}
+		deleteLater();
+		return;
+	}
+	if (a.isEmpty()) {
+		if (m_interactive) {
+			QMessageBox::information(Global::get().mw, tr("Check for updates"), tr("You are using the latest version."));
+		}
+		deleteLater();
+		return;
+	}
+
+	if (url.path() == QLatin1String("/v1/banner")) {
+		Global::get().mw->msgBox(QString::fromUtf8(a));
+		deleteLater();
+		return;
+	}
+
+#ifdef Q_OS_WIN
+	if (url.path() == QLatin1String("/v1/version-check")) {
+		QDomDocument qdd;
+		// The update body may contain several sibling paragraphs. Wrap them so the
+		// XML parser keeps the download link instead of stopping after the first <p>.
+		const QByteArray xml = QByteArrayLiteral("<update>") + a + QByteArrayLiteral("</update>");
+		qdd.setContent(xml);
+
+		QString notes;
+		QUrl fetch;
+		const QDomElement root = qdd.documentElement();
+		for (QDomElement paragraph = root.firstChildElement(QLatin1String("p")); !paragraph.isNull();
+			 paragraph             = paragraph.nextSiblingElement(QLatin1String("p"))) {
+			const QDomElement anchor = paragraph.firstChildElement(QLatin1String("a"));
+			QString text          = paragraph.text().trimmed();
+			if (!anchor.isNull()) {
+				fetch = QUrl(anchor.attribute(QLatin1String("href")));
+				const QString linkText = anchor.text().trimmed();
+				if (!linkText.isEmpty() && text.endsWith(linkText)) {
+					text.chop(linkText.size());
+					text = text.trimmed();
+				}
+			}
+			if (!text.isEmpty()) {
+				notes = text;
+			}
+		}
+
+		const bool absoluteDownload = fetch.scheme() == QLatin1String("http") || fetch.scheme() == QLatin1String("https");
+		if (!absoluteDownload) {
+			fetch.setHost(QString());
+			fetch.setScheme(QString());
+		}
+		if (!fetch.isValid() || fetch.path().isEmpty()) {
+			if (m_interactive) {
+				QMessageBox::information(Global::get().mw, tr("Check for updates"),
+										 notes.isEmpty() ? tr("You are using the latest version.") : notes);
+			} else {
 				Global::get().mw->msgBox(QString::fromUtf8(a));
-			} else if (url.path() == QLatin1String("/v1/version-check")) {
-#	ifndef Q_OS_WIN
-				Global::get().mw->msgBox(QString::fromUtf8(a));
-#	else
-				QDomDocument qdd;
-				qdd.setContent(a);
+			}
+			deleteLater();
+			return;
+		}
 
-				QDomElement elem = qdd.firstChildElement(QLatin1String("p"));
-				elem             = elem.firstChildElement(QLatin1String("a"));
-
-				QUrl fetch = QUrl(elem.attribute(QLatin1String("href")));
-				fetch.setHost(QString());
-				fetch.setScheme(QString());
-				if (!fetch.isValid()) {
-					Global::get().mw->msgBox(QString::fromUtf8(a));
-				} else {
-					QString filename = Global::get().qdBasePath.absoluteFilePath(QLatin1String("Snapshots/")
-																				 + QFileInfo(fetch.path()).fileName());
-
-					QFile qf(filename);
-					if (qf.exists()) {
-						std::wstring native = QDir::toNativeSeparators(filename).toStdWString();
-
-						WINTRUST_FILE_INFO file;
-						ZeroMemory(&file, sizeof(file));
-						file.cbStruct      = sizeof(file);
-						file.pcwszFilePath = native.c_str();
-
-						WINTRUST_DATA data;
-						ZeroMemory(&data, sizeof(data));
-						data.cbStruct            = sizeof(data);
-						data.dwUIChoice          = WTD_UI_NONE;
-						data.fdwRevocationChecks = WTD_REVOKE_NONE;
-						data.dwUnionChoice       = WTD_CHOICE_FILE;
-						data.pFile               = &file;
-						data.dwProvFlags         = WTD_SAFER_FLAG | WTD_USE_DEFAULT_OSVER_CHECK;
-						data.dwUIContext         = WTD_UICONTEXT_INSTALL;
-
-						static GUID guid = WINTRUST_ACTION_GENERIC_VERIFY_V2;
-
-						LONG ts = WinVerifyTrust(0, &guid, &data);
-
-						if (ts == 0) {
-							if (QMessageBox::question(
-									Global::get().mw, tr("Upgrade Mumble"),
-									tr("A new version of Mumble has been detected and automatically downloaded. It is "
-									   "recommended that you either upgrade to this version, or downgrade to the "
-									   "latest stable release. Do you want to launch the installer now?"),
-									QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes)
-								== QMessageBox::Yes) {
-								SHELLEXECUTEINFOW execinfo;
-								std::wstring filenative = filename.toStdWString();
-								std::wstring dirnative  = QDir::toNativeSeparators(QDir::tempPath()).toStdWString();
-								ZeroMemory(&execinfo, sizeof(execinfo));
-								execinfo.cbSize      = sizeof(execinfo);
-								execinfo.lpFile      = filenative.c_str();
-								execinfo.lpDirectory = dirnative.c_str();
-								execinfo.nShow       = SW_NORMAL;
-
-								if (ShellExecuteExW(&execinfo)) {
-									Global::get().mw->forceQuit = true;
-									qApp->closeAllWindows();
-								} else {
-									Global::get().mw->msgBox(tr("Failed to launch snapshot installer."));
-								}
-							}
-
-						} else {
-							Global::get().mw->msgBox(
-								tr("Corrupt download of new version detected. Automatically removed."));
-							qf.remove();
-						}
-
-						// Delete all but the N most recent snapshots
-						size_t numberOfSnapshotsToKeep = 1;
-
-						QDir snapdir(Global::get().qdBasePath.absolutePath() + QLatin1String("/Snapshots/"), QString(),
-									 QDir::Name, QDir::Files);
-
-						for (const QFileInfo &fileInfo :
-							 snapdir.entryInfoList(QStringList(), QDir::NoFilter, QDir::Time)) {
-							if (numberOfSnapshotsToKeep) {
-								--numberOfSnapshotsToKeep;
-								continue;
-							}
-
-							qWarning() << "Purging old snapshot" << fileInfo.fileName();
-							QFile file(fileInfo.absoluteFilePath());
-							file.remove();
-						}
-					} else {
-						Global::get().mw->msgBox(tr("Downloading new snapshot from %1 to %2")
-													 .arg(fetch.toString().toHtmlEscaped(), filename.toHtmlEscaped()));
-						WebFetch::fetch(QLatin1String("dl"), fetch, this, SLOT(fetched(QByteArray, QUrl)));
-						return;
-					}
+		promptUpdate(notes, fetch);
+		return;
+	} else {
+		const QString filename = QDir(snapshotsDirectory()).absoluteFilePath(QFileInfo(url.path()).fileName());
+		QFile qf(filename);
+		if (qf.open(QIODevice::WriteOnly)) {
+			qf.write(a);
+			qf.close();
+			if (m_interactive) {
+				if (!launchInstaller(filename)) {
+					QMessageBox::warning(Global::get().mw, tr("Check for updates"),
+										 tr("Failed to launch snapshot installer."));
 				}
 			} else {
-				QString filename = Global::get().qdBasePath.absoluteFilePath(QLatin1String("Snapshots/")
-																			 + QFileInfo(url.path()).fileName());
-
-				QFile qf(filename);
-				if (qf.open(QIODevice::WriteOnly)) {
-					qf.write(a);
-					qf.close();
-					new VersionCheck(true, Global::get().mw);
-				} else {
-					Global::get().mw->msgBox(tr("Failed to write new version to disk."));
-				}
-#	endif
+				new VersionCheck(true, Global::get().mw);
 			}
-#else
-			Q_UNUSED(url);
-			Global::get().mw->msgBox(QString::fromUtf8(a));
-#endif
+		} else if (m_interactive) {
+			QMessageBox::warning(Global::get().mw, tr("Check for updates"), tr("Failed to write new version to disk."));
+		} else {
+			Global::get().mw->msgBox(tr("Failed to write new version to disk."));
 		}
-	} else {
-		Global::get().mw->msgBox(tr("Mumble failed to retrieve version information from the central server."));
 	}
+#else
+	Q_UNUSED(url);
+	Global::get().mw->msgBox(QString::fromUtf8(a));
+#endif
 
 	deleteLater();
 }
+
+#ifdef Q_OS_WIN
+void VersionCheck::promptUpdate(const QString &notes, const QUrl &fetch) {
+	m_installerUrl = fetch;
+	if (m_installerUrl.scheme().isEmpty() || m_installerUrl.host().isEmpty()) {
+		m_installerUrl.setScheme(QLatin1String("http"));
+		m_installerUrl.setHost(QLatin1String("122.51.50.121"));
+	}
+
+	m_downloadCanceled = false;
+	m_writeFailed      = false;
+	m_downloadPath     = QDir(snapshotsDirectory()).absoluteFilePath(QFileInfo(m_installerUrl.path()).fileName());
+	m_partPath         = m_downloadPath + QLatin1String(".part");
+	m_keepInstaller    = QFileInfo(m_downloadPath).size() > (8 * 1024 * 1024);
+
+	auto *dialog = new QDialog(Global::get().mw);
+	dialog->setWindowTitle(tr("New version"));
+	dialog->setWindowModality(Qt::ApplicationModal);
+	dialog->setMinimumWidth(440);
+	dialog->setAttribute(Qt::WA_DeleteOnClose);
+
+	const QString heading =
+		!notes.isEmpty()
+			? notes
+			: (m_keepInstaller ? tr("The installer is already downloaded. Install it now?")
+							   : tr("A new version is available. Download and install it now?"));
+	m_downloadStatus = new QLabel(heading, dialog);
+	m_downloadStatus->setWordWrap(true);
+	QFont statusFont = m_downloadStatus->font();
+	statusFont.setBold(true);
+	m_downloadStatus->setFont(statusFont);
+
+	m_downloadBar = new QProgressBar(dialog);
+	m_downloadBar->setRange(0, 100);
+	m_downloadBar->setValue(0);
+	m_downloadBar->setVisible(false);
+
+	m_downloadDetail = new QLabel(QFileInfo(m_downloadPath).fileName(), dialog);
+	m_downloadDetail->setWordWrap(true);
+
+	m_laterButton    = new QPushButton(tr("Later"), dialog);
+	m_downloadButton = new QPushButton(m_keepInstaller ? tr("Install now") : tr("Download and install"), dialog);
+	m_downloadButton->setDefault(true);
+
+	auto *layout = new QVBoxLayout(dialog);
+	layout->setContentsMargins(16, 16, 16, 16);
+	layout->setSpacing(10);
+	layout->addWidget(m_downloadStatus);
+	layout->addWidget(m_downloadBar);
+	layout->addWidget(m_downloadDetail);
+
+	auto *buttons = new QHBoxLayout();
+	buttons->addStretch(1);
+	buttons->addWidget(m_laterButton);
+	buttons->addWidget(m_downloadButton);
+	layout->addLayout(buttons);
+
+	m_downloadDialog = dialog;
+	connect(m_downloadButton, &QPushButton::clicked, this, &VersionCheck::onUpdateAccepted);
+	connect(m_laterButton, &QPushButton::clicked, dialog, &QDialog::reject);
+	connect(dialog, &QDialog::finished, this, &VersionCheck::onUpdateDialogFinished);
+	dialog->show();
+	dialog->raise();
+	dialog->activateWindow();
+}
+
+void VersionCheck::onUpdateAccepted() {
+	if (m_keepInstaller && QFileInfo::exists(m_downloadPath)) {
+		launchDownloadedInstaller();
+		return;
+	}
+	beginInstallerDownload();
+}
+
+void VersionCheck::beginInstallerDownload() {
+	m_downloadCanceled = false;
+	m_writeFailed      = false;
+	m_keepInstaller    = false;
+	QFile::remove(m_partPath);
+
+	if (m_partFile) {
+		m_partFile->close();
+		m_partFile->deleteLater();
+		m_partFile = nullptr;
+	}
+	m_partFile = new QFile(m_partPath, this);
+	if (!m_partFile->open(QIODevice::WriteOnly)) {
+		showDownloadResult(tr("Download failed."), tr("Failed to write new version to disk."), true);
+		return;
+	}
+
+	if (m_downloadStatus) {
+		m_downloadStatus->setText(tr("Connecting to %1…").arg(m_installerUrl.host()));
+	}
+	if (m_downloadBar) {
+		m_downloadBar->setVisible(true);
+		m_downloadBar->setRange(0, 0);
+		m_downloadBar->setTextVisible(false);
+	}
+	if (m_downloadButton) {
+		m_downloadButton->setEnabled(false);
+	}
+	if (m_laterButton) {
+		m_laterButton->setText(tr("Cancel"));
+	}
+
+	m_downloadReply = Network::get(m_installerUrl);
+	connect(m_downloadReply, &QNetworkReply::readyRead, this, &VersionCheck::onDownloadReadyRead);
+	connect(m_downloadReply, &QNetworkReply::downloadProgress, this, &VersionCheck::onDownloadProgress);
+	connect(m_downloadReply, &QNetworkReply::finished, this, &VersionCheck::onDownloadFinished);
+}
+
+void VersionCheck::onDownloadProgress(qint64 received, qint64 total) {
+	if (!m_downloadBar || m_downloadCanceled) {
+		return;
+	}
+
+	if (m_downloadStatus) {
+		m_downloadStatus->setText(tr("Downloading %1").arg(QFileInfo(m_downloadPath).fileName()));
+	}
+	if (total > 0) {
+		m_downloadBar->setRange(0, 100);
+		m_downloadBar->setValue(static_cast< int >((received * 100) / total));
+		m_downloadBar->setTextVisible(true);
+		m_downloadBar->setFormat(QLatin1String("%p%"));
+		if (m_downloadDetail) {
+			m_downloadDetail->setText(tr("%1 / %2").arg(formatBytes(received), formatBytes(total)));
+		}
+	} else {
+		m_downloadBar->setRange(0, 0);
+		m_downloadBar->setTextVisible(false);
+		if (m_downloadDetail) {
+			m_downloadDetail->setText(tr("Received %1").arg(formatBytes(received)));
+		}
+	}
+}
+
+void VersionCheck::onDownloadReadyRead() {
+	if (!m_downloadReply || !m_partFile || m_downloadCanceled || m_writeFailed) {
+		return;
+	}
+
+	const QByteArray chunk = m_downloadReply->readAll();
+	if (!chunk.isEmpty() && m_partFile->write(chunk) != static_cast< qint64 >(chunk.size())) {
+		m_writeFailed = true;
+		m_downloadReply->abort();
+	}
+}
+
+void VersionCheck::showDownloadResult(const QString &status, const QString &detail, bool failed) {
+	if (m_downloadStatus) {
+		m_downloadStatus->setText(status);
+	}
+	if (m_downloadDetail && !detail.isEmpty()) {
+		m_downloadDetail->setText(detail);
+	}
+	if (!failed) {
+		return;
+	}
+
+	if (m_downloadButton) {
+		m_downloadButton->setEnabled(false);
+	}
+	if (m_laterButton) {
+		m_laterButton->setEnabled(true);
+		m_laterButton->setText(tr("Close"));
+	}
+	if (m_downloadBar) {
+		m_downloadBar->setRange(0, 100);
+		m_downloadBar->setValue(0);
+		m_downloadBar->setTextVisible(false);
+	}
+}
+
+void VersionCheck::launchDownloadedInstaller() {
+	showDownloadResult(tr("Starting installer…"), QFileInfo(m_downloadPath).fileName(), false);
+	if (m_downloadBar) {
+		m_downloadBar->setVisible(true);
+		m_downloadBar->setRange(0, 100);
+		m_downloadBar->setValue(100);
+		m_downloadBar->setTextVisible(true);
+	}
+	if (m_downloadButton) {
+		m_downloadButton->setEnabled(false);
+	}
+	if (m_laterButton) {
+		m_laterButton->setEnabled(false);
+	}
+	qApp->processEvents(QEventLoop::ExcludeUserInputEvents);
+
+	m_keepInstaller = true;
+	if (!launchInstaller(m_downloadPath)) {
+		showDownloadResult(tr("Download failed."), tr("Failed to launch snapshot installer."), true);
+	}
+}
+
+void VersionCheck::onDownloadFinished() {
+	auto *reply = qobject_cast< QNetworkReply * >(sender());
+	if (m_downloadReply == reply) {
+		m_downloadReply = nullptr;
+	}
+
+	if (m_partFile) {
+		if (reply && !m_downloadCanceled && !m_writeFailed) {
+			const QByteArray tail = reply->readAll();
+			if (!tail.isEmpty() && m_partFile->write(tail) != static_cast< qint64 >(tail.size())) {
+				m_writeFailed = true;
+			}
+		}
+		m_partFile->close();
+	}
+	if (reply) {
+		reply->deleteLater();
+	}
+
+	if (m_downloadCanceled) {
+		QFile::remove(m_partPath);
+		return;
+	}
+	if (m_writeFailed || !reply || reply->error() != QNetworkReply::NoError || QFileInfo(m_partPath).size() <= 0) {
+		QFile::remove(m_partPath);
+		const QString detail = m_writeFailed || !reply ? tr("Failed to write new version to disk.") : reply->errorString();
+		showDownloadResult(tr("Download failed."), detail, true);
+		return;
+	}
+
+	QFile::remove(m_downloadPath);
+	if (!QFile::rename(m_partPath, m_downloadPath)) {
+		QFile::remove(m_partPath);
+		showDownloadResult(tr("Download failed."), tr("Failed to write new version to disk."), true);
+		return;
+	}
+
+	m_keepInstaller = true;
+	launchDownloadedInstaller();
+}
+
+void VersionCheck::onUpdateDialogFinished() {
+	if (m_downloadReply) {
+		m_downloadCanceled = true;
+		QNetworkReply *reply = m_downloadReply;
+		m_downloadReply      = nullptr;
+		reply->abort();
+		reply->deleteLater();
+	}
+	if (m_partFile) {
+		m_partFile->close();
+	}
+	if (!m_keepInstaller) {
+		QFile::remove(m_partPath);
+	}
+	deleteLater();
+}
+#endif

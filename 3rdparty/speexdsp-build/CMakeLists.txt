@@ -25,6 +25,9 @@ include(CheckIncludeFile)
 if(WIN32)
 	add_library(speexdsp SHARED)
 	set_target_properties(speexdsp PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+	# MinGW LTO writes a broken export table for this .def-based DLL, so startup
+	# jumps to an invalid address and the process exits immediately.
+	set_property(TARGET speexdsp PROPERTY INTERPROCEDURAL_OPTIMIZATION FALSE)
 	if(MINGW)
 		# Remove "lib" prefix.
 		set_target_properties(speexdsp PROPERTIES PREFIX "")

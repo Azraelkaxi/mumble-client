@@ -46,6 +46,8 @@ doxygen/
 .DS_Store
 .directory
 build/
+build-*/
+dist/
 dist-share/
 compile_commands.json
 .devcontainer/*

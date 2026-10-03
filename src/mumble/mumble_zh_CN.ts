@@ -5209,6 +5209,18 @@ The setting only applies for new messages, the already shown ones will retain th
         <source>Restore window geometry on startup</source>
         <translation>在启动时恢复窗口形状</translation>
     </message>
+    <message>
+        <source>Music panel</source>
+        <translation>点歌台</translation>
+    </message>
+    <message>
+        <source>Show music panel</source>
+        <translation>显示点歌台</translation>
+    </message>
+    <message>
+        <source>Music panel URL</source>
+        <translation>点歌台地址</translation>
+    </message>
 </context>
 <context>
     <name>MainWindow</name>
@@ -7227,6 +7239,22 @@ the channel&apos;s context menu.</source>
     <message>
         <source>Added %1 to favorites.</source>
         <translation>已添加 %1 为收藏。</translation>
+    </message>
+    <message>
+        <source>Contacts</source>
+        <translation>联系人</translation>
+    </message>
+    <message>
+        <source>Music</source>
+        <translation>点歌</translation>
+    </message>
+    <message>
+        <source>Not connected</source>
+        <translation>未连接</translation>
+    </message>
+    <message>
+        <source>&lt;center&gt;Not connected&lt;/center&gt;</source>
+        <translation>&lt;center&gt;未连接&lt;/center&gt;</translation>
     </message>
 </context>
 <context>
@@ -9784,6 +9812,18 @@ An access token is a text string, which can be used as a password for very simpl
         <translation>升级 Mumble</translation>
     </message>
     <message>
+        <source>Check for updates</source>
+        <translation>检查更新</translation>
+    </message>
+    <message>
+        <source>You are using the latest version.</source>
+        <translation>当前已是最新版本。</translation>
+    </message>
+    <message>
+        <source>A new version is available. Download and install it now?</source>
+        <translation>发现新版本，是否立即下载并安装？</translation>
+    </message>
+    <message>
         <source>A new version of Mumble has been detected and automatically downloaded. It is recommended that you either upgrade to this version, or downgrade to the latest stable release. Do you want to launch the installer now?</source>
         <translation>已检测到并自动下载新版本 Mumble。推荐您升级到此新版本，或者降级至最新的稳定版。是否立即运行安装程序？</translation>
     </message>
@@ -9807,6 +9847,78 @@ An access token is a text string, which can be used as a password for very simpl
     <message>
         <source>Mumble failed to retrieve version information from the central server.</source>
         <translation>从中心服务器获取 Mumble 版本信息失败。</translation>
+    </message>
+    <message>
+        <source>Mumble failed to retrieve version information from the update server (%1).</source>
+        <translation>从更新服务器获取 Mumble 版本信息失败（%1）。</translation>
+    </message>
+    <message>
+        <source>Downloading update</source>
+        <translation>正在下载更新</translation>
+    </message>
+    <message>
+        <source>Connecting…</source>
+        <translation>正在连接…</translation>
+    </message>
+    <message>
+        <source>Connecting to %1…</source>
+        <translation>正在连接 %1…</translation>
+    </message>
+    <message>
+        <source>The domestic download failed. Trying the backup server…</source>
+        <translation>国内线路失败，正在改从备用服务器下载…</translation>
+    </message>
+    <message>
+        <source>Downloading %1</source>
+        <translation>正在下载 %1</translation>
+    </message>
+    <message>
+        <source>%1 / %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>Received %1</source>
+        <translation>已接收 %1</translation>
+    </message>
+    <message>
+        <source>Saving installer…</source>
+        <translation>正在保存安装包…</translation>
+    </message>
+    <message>
+        <source>Starting installer…</source>
+        <translation>正在启动安装程序…</translation>
+    </message>
+    <message>
+        <source>Download failed.</source>
+        <translation>下载失败。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>关闭</translation>
+    </message>
+    <message>
+        <source>New version</source>
+        <translation>发现新版本</translation>
+    </message>
+    <message>
+        <source>Download and install</source>
+        <translation>下载并安装</translation>
+    </message>
+    <message>
+        <source>Install now</source>
+        <translation>立即安装</translation>
+    </message>
+    <message>
+        <source>Later</source>
+        <translation>稍后</translation>
+    </message>
+    <message>
+        <source>The installer is already downloaded. Install it now?</source>
+        <translation>安装包已下载，是否立即安装？</translation>
     </message>
 </context>
 <context>
@@ -10094,6 +10206,38 @@ Please contact your server administrator for further information.</source>
     <message>
         <source>Push to talk</source>
         <translation>按键发言</translation>
+    </message>
+</context>
+<context>
+    <name>ChatView</name>
+    <message>
+        <source>Not connected</source>
+        <translation>未连接</translation>
+    </message>
+</context>
+<context>
+    <name>MusicPanel</name>
+    <message>
+        <source>Music</source>
+        <translation>点歌</translation>
+    </message>
+    <message>
+        <source>Open music panel</source>
+        <translation>打开点歌台</translation>
+    </message>
+    <message>
+        <source>No embedded browser is available in this build.
+The music panel will open in your system browser.</source>
+        <translation>此版本没有内置浏览器。
+点歌台将在系统浏览器中打开。</translation>
+    </message>
+    <message>
+        <source>Unable to embed the music panel.
+%1
+The page can still be opened in your system browser.</source>
+        <translation>无法嵌入点歌台。
+%1
+仍可在系统浏览器中打开该页面。</translation>
     </message>
 </context>
 </TS>

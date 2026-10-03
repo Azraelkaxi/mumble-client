@@ -13,11 +13,16 @@
 
 WebFetch::WebFetch(QString service, QUrl url, QObject *obj, const char *slot)
 	: QObject(), qoObject(obj), cpSlot(slot), m_service(service) {
-	url.setScheme(QLatin1String("https"));
-
-	if (!Global::get().s.qsServicePrefix.isEmpty()) {
+	// Version checks use the domestic machine over HTTP. The apex domain is
+	// blocked for an unfiled site, so the address is the public IP.
+	if (m_service == QLatin1String("update")) {
+		url.setScheme(QLatin1String("http"));
+		url.setHost(QLatin1String("122.51.50.121"));
+	} else if (!Global::get().s.qsServicePrefix.isEmpty()) {
+		url.setScheme(QLatin1String("https"));
 		url.setHost(prefixedServiceHost());
 	} else {
+		url.setScheme(QLatin1String("https"));
 		url.setHost(serviceHost());
 	}
 
@@ -27,14 +32,15 @@ WebFetch::WebFetch(QString service, QUrl url, QObject *obj, const char *slot)
 }
 
 QString WebFetch::prefixedServiceHost() const {
-	if (Global::get().s.qsServicePrefix.isEmpty()) {
-		return serviceHost();
-	}
-	return QString::fromLatin1("%1-%2.mumble.info").arg(Global::get().s.qsServicePrefix, m_service);
+	// Private fork: ignore service prefixes and always use the custom domain.
+	return serviceHost();
 }
 
 QString WebFetch::serviceHost() const {
-	return QString::fromLatin1("%1.mumble.info").arg(m_service);
+	// Public server list still uses www. Update checks are forced to
+	// http://122.51.50.121 in the constructor.
+	Q_UNUSED(m_service);
+	return QLatin1String("www.azraelkaxi.top");
 }
 
 static QString fromUtf8(const QByteArray &qba) {
@@ -54,9 +60,13 @@ void WebFetch::finished() {
 	if (qnr->error() == QNetworkReply::NoError) {
 		QByteArray a = qnr->readAll();
 
-		// empty response is not an error
-		if (a.isNull())
-			a.append("");
+		// An empty HTTP body comes back as a null QByteArray. append("") does not
+		// change that, so callers would treat a successful "already up to date"
+		// response as a network failure.
+		if (a.isNull()) {
+			a.append(char(0));
+			a.truncate(0);
+		}
 
 		QMap< QString, QString > headers;
 
@@ -88,6 +98,8 @@ void WebFetch::finished() {
 		qnr = Network::get(url);
 		connect(qnr, SIGNAL(finished()), this, SLOT(finished()));
 	} else {
+		qWarning("WebFetch: failed to fetch %s: %s", qPrintable(url.toString()),
+				 qPrintable(qnr->errorString()));
 		emit fetched(QByteArray(), url, QMap< QString, QString >());
 		deleteLater();
 	}

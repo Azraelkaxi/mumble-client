@@ -403,7 +403,8 @@ struct Settings {
 	QMap< int, QString > qmMessageSounds = {};
 	QMap< int, quint32 > qmMessages      = {};
 
-	QString qsLanguage = {};
+	// Unset language follows this default instead of the OS locale.
+	QString qsLanguage = QLatin1String("zh_CN");
 
 	StyleType styleType = StyleType::Auto;
 	/// Name of the theme to use. @see Themes

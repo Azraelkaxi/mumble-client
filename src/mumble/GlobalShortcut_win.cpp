@@ -38,8 +38,9 @@ extern "C" {
 // clang-format on
 }
 
+// MinGW hidusage.h may lack this USB HID Generic Desktop usage.
 #ifndef HID_USAGE_GENERIC_MULTI_AXIS_CONTROLLER
-#	define HID_USAGE_GENERIC_MULTI_AXIS_CONTROLLER ((USAGE) 0x08)
+#	define HID_USAGE_GENERIC_MULTI_AXIS_CONTROLLER 0x08
 #endif
 
 #include <utf8/cpp11.h>
